@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CampusIssueReporter.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/primary</item>
+
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash</item>
+
+        <item name="postSplashScreenTheme">@style/Theme.CampusIssueReporter</item>
+    </style>
+</resources>

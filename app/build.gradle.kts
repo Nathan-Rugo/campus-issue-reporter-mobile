@@ -2,13 +2,13 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("com.google.devtools.ksp")
+    alias(libs.plugins.ksp)
 }
 
 android {
     namespace = "com.project.campusissuereporter"
     //noinspection GradleDependency
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.project.campusissuereporter"
@@ -30,18 +30,27 @@ android {
             )
         }
     }
+
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions {
-        jvmTarget = "11"
+        jvmTarget = "17"
     }
+
+//    compileOptions {
+//        sourceCompatibility = JavaVersion.VERSION_11
+//        targetCompatibility = JavaVersion.VERSION_11
+//    }
+//    kotlinOptions {
+//        jvmTarget = "11"
+//    }
     buildFeatures {
         compose = true
     }
-    ndkVersion = "29.0.13113456 rc1"
-    buildToolsVersion = "35.0.0"
+//    ndkVersion = "29.0.13113456 rc1"
+//    buildToolsVersion = "35.0.0"
 }
 
 dependencies {
@@ -76,4 +85,8 @@ dependencies {
 
     // (NEW) Kotlin Coroutines (already included with lifecycle, but good to be aware of)
     implementation(libs.kotlinx.coroutines.android)
+
+    // Splash screen dependency
+    implementation(libs.androidx.core.splashscreen)
+
 }
