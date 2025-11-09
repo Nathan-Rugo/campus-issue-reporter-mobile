@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+/FIREBASE_IMPLEMENTATION.md
+/WARP.md

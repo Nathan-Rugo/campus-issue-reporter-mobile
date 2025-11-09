@@ -1,5 +1,8 @@
 package com.project.campusissuereporter.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,11 +11,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.project.campusissuereporter.R
 import com.project.campusissuereporter.components.common.BodyText
 import com.project.campusissuereporter.components.common.FieldLabel
 import com.project.campusissuereporter.components.common.PageTitle
@@ -22,6 +27,8 @@ import com.project.campusissuereporter.ui.theme.CampusIssueReporterTheme
 fun LoginScreen(
     onLoginClick: (String, String) -> Unit = { _, _ -> },
     onRegisterClick: () -> Unit = {},
+    onForgotPasswordClick: () -> Unit = {},
+    onGoogleSignInClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var email by remember { mutableStateOf("") }
@@ -86,7 +93,7 @@ fun LoginScreen(
                 onValueChange = { password = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 32.dp),
+                    .padding(bottom = 8.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline,
@@ -99,6 +106,20 @@ fun LoginScreen(
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
             )
+
+            // Forgot Password Link
+            TextButton(
+                onClick = onForgotPasswordClick,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .padding(bottom = 24.dp)
+            ) {
+                Text(
+                    text = "Forgot Password?",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
             // Login Button
             Button(
@@ -151,6 +172,24 @@ fun LoginScreen(
                     thickness = 1.dp
                 )
             }
+
+            // Google Sign-In Button
+            val isDarkTheme = isSystemInDarkTheme()
+            val googleSignInDrawable = if (isDarkTheme) {
+                R.drawable.android_dark_rd_si
+            } else {
+                R.drawable.android_light_rd_si
+            }
+            
+            Image(
+                painter = painterResource(id = googleSignInDrawable),
+                contentDescription = "Sign in with Google",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(bottom = 16.dp)
+                    .clickable { onGoogleSignInClick() }
+            )
 
             // Signup Link
             TextButton(

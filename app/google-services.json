@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "632618888149",
+    "project_id": "campus-issue-reporter",
+    "storage_bucket": "campus-issue-reporter.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:632618888149:android:e585e834a2eca65b6deb5c",
+        "android_client_info": {
+          "package_name": "com.project.campusissuereporter"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "632618888149-p8hrsf3qgshio834vj7dgobumfcms037.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.project.campusissuereporter",
+            "certificate_hash": "453836ed9cb35dd1894f9382e1dcd322edaf6bec"
+          }
+        },
+        {
+          "client_id": "632618888149-0uds02r80luoj88diabmk2le22qdrmof.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBC3q_7DzWPTEgccJJclkW4Lp6ViAHnHyw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "632618888149-0uds02r80luoj88diabmk2le22qdrmof.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

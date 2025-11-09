@@ -1,5 +1,8 @@
 package com.project.campusissuereporter.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,11 +14,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.project.campusissuereporter.R
 import com.project.campusissuereporter.components.common.BodyText
 import com.project.campusissuereporter.components.common.FieldLabel
 import com.project.campusissuereporter.components.common.PageTitle
@@ -25,6 +30,7 @@ import com.project.campusissuereporter.ui.theme.CampusIssueReporterTheme
 fun SignupScreen(
     onSignupClick: (String, String, String) -> Unit = { _, _, _ -> },
     onLoginClick: () -> Unit = {},
+    onGoogleSignInClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var username by remember { mutableStateOf("") }
@@ -231,6 +237,24 @@ fun SignupScreen(
                 thickness = 1.dp
             )
         }
+
+        // Google Sign-Up Button
+        val isDarkTheme = isSystemInDarkTheme()
+        val googleSignUpDrawable = if (isDarkTheme) {
+            R.drawable.android_dark_rd_su
+        } else {
+            R.drawable.android_light_rd_su
+        }
+        
+        Image(
+            painter = painterResource(id = googleSignUpDrawable),
+            contentDescription = "Sign up with Google",
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(bottom = 16.dp)
+                .clickable { onGoogleSignInClick() }
+        )
 
         // Login Link
         TextButton(

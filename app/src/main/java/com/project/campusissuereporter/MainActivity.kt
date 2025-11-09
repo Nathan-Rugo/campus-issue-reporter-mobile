@@ -4,13 +4,17 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
 import kotlinx.coroutines.launch
-import com.project.campusissuereporter.data.AppDatabase
-import com.project.campusissuereporter.data.AuthRepository
-import com.project.campusissuereporter.data.AuthResult
-import com.project.campusissuereporter.data.SessionManager
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInClient
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.project.campusissuereporter.data.FirebaseAuthRepository
+import com.project.campusissuereporter.data.model.AuthResult
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -29,27 +33,52 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.*
 import com.project.campusissuereporter.ui.screens.LoginScreen
 import com.project.campusissuereporter.ui.screens.SignupScreen
-import com.project.campusissuereporter.ui.theme.CampusIssueReporterTheme // Replace with your actual theme
+import com.project.campusissuereporter.ui.screens.ForgotPasswordScreen
+import com.project.campusissuereporter.ui.theme.CampusIssueReporterTheme
 
 class MainActivity : ComponentActivity() {
-    private lateinit var authRepository: AuthRepository
-    private lateinit var sessionManager: SessionManager
+    private lateinit var authRepository: FirebaseAuthRepository
+    private lateinit var googleSignInClient: GoogleSignInClient
+    private var onGoogleSignInResult: ((AuthResult) -> Unit)? = null
+    
+    private val googleSignInLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+        try {
+            val account = task.getResult(ApiException::class.java)
+            kotlinx.coroutines.MainScope().launch {
+                val authResult = authRepository.signInWithGoogle(account)
+                onGoogleSignInResult?.invoke(authResult)
+            }
+        } catch (e: ApiException) {
+            onGoogleSignInResult?.invoke(AuthResult.Error("Google sign-in failed: ${e.message}"))
+        }
+    }
     
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         
-        // Initialize database and repository
-        val database = AppDatabase.getDatabase(this)
-        authRepository = AuthRepository(database.userDao())
-        sessionManager = SessionManager(this)
+        // Initialize Firebase Auth Repository
+        authRepository = FirebaseAuthRepository()
+        
+        // Configure Google Sign-In
+        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(getString(R.string.default_web_client_id))
+            .requestEmail()
+            .build()
+        googleSignInClient = GoogleSignIn.getClient(this, gso)
         
         setContent {
             CampusIssueReporterTheme {
                 AuthNavigation(
                     authRepository = authRepository,
-                    sessionManager = sessionManager,
-                    context = this
+                    activity = this,
+                    onGoogleSignInClick = { resultCallback ->
+                        onGoogleSignInResult = resultCallback
+                        googleSignInLauncher.launch(googleSignInClient.signInIntent)
+                    }
                 )
             }
         }
@@ -58,15 +87,15 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AuthNavigation(
-    authRepository: AuthRepository,
-    sessionManager: SessionManager,
-    context: android.content.Context
+    authRepository: FirebaseAuthRepository,
+    activity: MainActivity,
+    onGoogleSignInClick: ((AuthResult) -> Unit) -> Unit
 ) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
     
     // Check if user is already logged in
-    val startDestination = if (sessionManager.isLoggedIn()) "main" else "login"
+    val startDestination = if (authRepository.isUserLoggedIn()) "main" else "login"
     
     NavHost(
         navController = navController,
@@ -78,23 +107,18 @@ fun AuthNavigation(
                     scope.launch {
                         when (val result = authRepository.login(email, password)) {
                             is AuthResult.Success -> {
-                                // Save session
-                                sessionManager.saveUserSession(result.user.id)
-                                
-                                // Navigate to main app
                                 navController.navigate("main") {
                                     popUpTo("login") { inclusive = true }
                                 }
-                                
                                 Toast.makeText(
-                                    context,
+                                    activity,
                                     "Welcome back, ${result.user.username}!",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
                             is AuthResult.Error -> {
                                 Toast.makeText(
-                                    context,
+                                    activity,
                                     result.message,
                                     Toast.LENGTH_LONG
                                 ).show()
@@ -104,6 +128,32 @@ fun AuthNavigation(
                 },
                 onRegisterClick = {
                     navController.navigate("signup")
+                },
+                onForgotPasswordClick = {
+                    navController.navigate("forgot_password")
+                },
+                onGoogleSignInClick = {
+                    onGoogleSignInClick { result ->
+                        when (result) {
+                            is AuthResult.Success -> {
+                                navController.navigate("main") {
+                                    popUpTo("login") { inclusive = true }
+                                }
+                                Toast.makeText(
+                                    activity,
+                                    "Welcome, ${result.user.username}!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            is AuthResult.Error -> {
+                                Toast.makeText(
+                                    activity,
+                                    result.message,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
                 }
             )
         }
@@ -114,24 +164,19 @@ fun AuthNavigation(
                     scope.launch {
                         when (val result = authRepository.signUp(username, email, password)) {
                             is AuthResult.Success -> {
-                                // Auto-login: Save session
-                                sessionManager.saveUserSession(result.user.id)
-                                
-                                // Navigate to main app
                                 navController.navigate("main") {
                                     popUpTo("signup") { inclusive = true }
                                     popUpTo("login") { inclusive = true }
                                 }
-                                
                                 Toast.makeText(
-                                    context,
+                                    activity,
                                     "Welcome, ${result.user.username}!",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
                             is AuthResult.Error -> {
                                 Toast.makeText(
-                                    context,
+                                    activity,
                                     result.message,
                                     Toast.LENGTH_LONG
                                 ).show()
@@ -140,6 +185,59 @@ fun AuthNavigation(
                     }
                 },
                 onLoginClick = {
+                    navController.popBackStack()
+                },
+                onGoogleSignInClick = {
+                    onGoogleSignInClick { result ->
+                        when (result) {
+                            is AuthResult.Success -> {
+                                navController.navigate("main") {
+                                    popUpTo("signup") { inclusive = true }
+                                    popUpTo("login") { inclusive = true }
+                                }
+                                Toast.makeText(
+                                    activity,
+                                    "Welcome, ${result.user.username}!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            is AuthResult.Error -> {
+                                Toast.makeText(
+                                    activity,
+                                    result.message,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                }
+            )
+        }
+        
+        composable("forgot_password") {
+            ForgotPasswordScreen(
+                onResetClick = { email ->
+                    scope.launch {
+                        when (val result = authRepository.sendPasswordResetEmail(email)) {
+                            is AuthResult.Success -> {
+                                Toast.makeText(
+                                    activity,
+                                    "Password reset email sent to ${result.user.email}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                navController.popBackStack()
+                            }
+                            is AuthResult.Error -> {
+                                Toast.makeText(
+                                    activity,
+                                    result.message,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                },
+                onBackToLoginClick = {
                     navController.popBackStack()
                 }
             )
