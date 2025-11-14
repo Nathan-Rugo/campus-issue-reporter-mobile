@@ -1,4 +1,4 @@
-package com.project.campusissuereporter.data
+package com.project.campusissuereporter.data.repository
 
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.firebase.auth.FirebaseAuth
