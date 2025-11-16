@@ -15,6 +15,7 @@ data class Issue(
 )
 
 enum class IssueStatus(val displayName: String) {
+    PENDING("Pending"),
     REPORTED("Reported"),
     IN_PROGRESS("In Progress"),
     RESOLVED("Resolved")
