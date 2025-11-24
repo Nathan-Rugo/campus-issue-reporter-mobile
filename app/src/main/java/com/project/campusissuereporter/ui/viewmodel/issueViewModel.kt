@@ -164,21 +164,5 @@ class IssueViewModel(
         }
     }
 
-    fun deleteIssue(issue: Issue, onResult: (Result<Unit>) -> Unit) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            val result = issueRepository.deleteIssue(issue)
-            _isLoading.value = false
-            onResult(result)
-        }
-    }
 
-    fun updateIssue(issue: Issue, onResult: (Result<Unit>) -> Unit) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            val result = issueRepository.updateIssue(issue)
-            _isLoading.value = false
-            onResult(result)
-        }
-    }
 }
