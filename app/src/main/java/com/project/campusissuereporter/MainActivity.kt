@@ -1,3 +1,5 @@
+@file:Suppress("FunctionName", "DEPRECATION")
+
 package com.project.campusissuereporter
 
 import android.os.Bundle
@@ -31,14 +33,31 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.*
 import com.project.campusissuereporter.ui.screens.LoginScreen
+import com.project.campusissuereporter.ui.screens.DiscoverScreen
 import com.project.campusissuereporter.ui.screens.SignupScreen
 import com.project.campusissuereporter.ui.screens.ForgotPasswordScreen
+import com.project.campusissuereporter.ui.screens.ProfileScreen
+import com.project.campusissuereporter.ui.screens.ReportScreen
 import com.project.campusissuereporter.ui.theme.CampusIssueReporterTheme
+import com.project.campusissuereporter.ui.viewmodel.IssueViewModel
+import com.project.campusissuereporter.ui.viewmodel.IssueViewModelFactory
+import com.project.campusissuereporter.data.repository.IssueRepositoryImpl
+import com.project.campusissuereporter.data.repository.UserRepositoryImpl
+import com.project.campusissuereporter.data.local.AppDatabase
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.auth.FirebaseAuth
+import androidx.lifecycle.ViewModelProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 
 class MainActivity : ComponentActivity() {
     private lateinit var authRepository: FirebaseAuthRepository
     private lateinit var googleSignInClient: GoogleSignInClient
     private var onGoogleSignInResult: ((AuthResult) -> Unit)? = null
+
     
     private val googleSignInLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -93,6 +112,13 @@ fun AuthNavigation(
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
     
+    // Initialize UserRepository for saving user data
+    val database = AppDatabase.getDatabase(activity)
+    val userRepository = UserRepositoryImpl(
+        userDao = database.userDao(),
+        firestore = FirebaseFirestore.getInstance()
+    )
+    
     // Check if user is already logged in
     val startDestination = if (authRepository.isUserLoggedIn()) "main" else "login"
     
@@ -106,6 +132,16 @@ fun AuthNavigation(
                     scope.launch {
                         when (val result = authRepository.login(email, password)) {
                             is AuthResult.Success -> {
+                                // Save user to database
+                                val domainUser = com.project.campusissuereporter.domain.model.User(
+                                    id = result.user.id,
+                                    username = result.user.username,
+                                    email = result.user.email,
+                                    profileImageUrl = null,
+                                    createdAt = result.user.createdAt
+                                )
+                                userRepository.saveUser(domainUser)
+                                
                                 navController.navigate("main") {
                                     popUpTo("login") { inclusive = true }
                                 }
@@ -133,23 +169,35 @@ fun AuthNavigation(
                 },
                 onGoogleSignInClick = {
                     onGoogleSignInClick { result ->
-                        when (result) {
-                            is AuthResult.Success -> {
-                                navController.navigate("main") {
-                                    popUpTo("login") { inclusive = true }
+                        scope.launch {
+                            when (result) {
+                                is AuthResult.Success -> {
+                                    // Save user to database
+                                    val domainUser = com.project.campusissuereporter.domain.model.User(
+                                        id = result.user.id,
+                                        username = result.user.username,
+                                        email = result.user.email,
+                                        profileImageUrl = null,
+                                        createdAt = result.user.createdAt
+                                    )
+                                    userRepository.saveUser(domainUser)
+                                    
+                                    navController.navigate("main") {
+                                        popUpTo("login") { inclusive = true }
+                                    }
+                                    Toast.makeText(
+                                        activity,
+                                        "Welcome, ${result.user.username}!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-                                Toast.makeText(
-                                    activity,
-                                    "Welcome, ${result.user.username}!",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                            is AuthResult.Error -> {
-                                Toast.makeText(
-                                    activity,
-                                    result.message,
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                is AuthResult.Error -> {
+                                    Toast.makeText(
+                                        activity,
+                                        result.message,
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
                             }
                         }
                     }
@@ -163,6 +211,16 @@ fun AuthNavigation(
                     scope.launch {
                         when (val result = authRepository.signUp(username, email, password)) {
                             is AuthResult.Success -> {
+                                // Save user to database
+                                val domainUser = com.project.campusissuereporter.domain.model.User(
+                                    id = result.user.id,
+                                    username = result.user.username,
+                                    email = result.user.email,
+                                    profileImageUrl = null,
+                                    createdAt = result.user.createdAt
+                                )
+                                userRepository.saveUser(domainUser)
+                                
                                 navController.navigate("main") {
                                     popUpTo("signup") { inclusive = true }
                                     popUpTo("login") { inclusive = true }
@@ -188,24 +246,36 @@ fun AuthNavigation(
                 },
                 onGoogleSignInClick = {
                     onGoogleSignInClick { result ->
-                        when (result) {
-                            is AuthResult.Success -> {
-                                navController.navigate("main") {
-                                    popUpTo("signup") { inclusive = true }
-                                    popUpTo("login") { inclusive = true }
+                        scope.launch {
+                            when (result) {
+                                is AuthResult.Success -> {
+                                    // Save user to database
+                                    val domainUser = com.project.campusissuereporter.domain.model.User(
+                                        id = result.user.id,
+                                        username = result.user.username,
+                                        email = result.user.email,
+                                        profileImageUrl = null,
+                                        createdAt = result.user.createdAt
+                                    )
+                                    userRepository.saveUser(domainUser)
+                                    
+                                    navController.navigate("main") {
+                                        popUpTo("signup") { inclusive = true }
+                                        popUpTo("login") { inclusive = true }
+                                    }
+                                    Toast.makeText(
+                                        activity,
+                                        "Welcome, ${result.user.username}!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-                                Toast.makeText(
-                                    activity,
-                                    "Welcome, ${result.user.username}!",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                            is AuthResult.Error -> {
-                                Toast.makeText(
-                                    activity,
-                                    result.message,
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                is AuthResult.Error -> {
+                                    Toast.makeText(
+                                        activity,
+                                        result.message,
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
                             }
                         }
                     }
@@ -243,22 +313,32 @@ fun AuthNavigation(
         }
         
         composable("main") {
-            MainScreen()
+            MainScreen(activity = activity)
         }
     }
 }
 
 // 1. Define the Navigation Items (The "Model" for your screens)
 sealed class NavigationItem(val route: String, val iconRes: Int, val title: String) {
-    object Discover : NavigationItem("discover", R.drawable.ic_discover, "Discover")
-    object Report : NavigationItem("report", R.drawable.ic_report, "Report")
-    object Profile : NavigationItem("profile", R.drawable.ic_profile, "Profile")
+    data object Discover : NavigationItem("discover", R.drawable.ic_discover, "Discover")
+    data object Report : NavigationItem("report", R.drawable.ic_report, "Report")
+    data object Profile : NavigationItem("profile", R.drawable.ic_profile, "Profile")
 }
 
 
 // 2. The Main Screen Composable with the Scaffold
 @Composable
-fun MainScreen() {
+fun MainScreen(activity: ComponentActivity) {
+    // Initialize repositories and ViewModel
+    val database = AppDatabase.getDatabase(activity)
+    val issueRepository = IssueRepositoryImpl(
+        issueDao = database.issueDao(),
+        firestore = FirebaseFirestore.getInstance(),
+        auth = FirebaseAuth.getInstance()
+    )
+    val viewModelFactory = IssueViewModelFactory(issueRepository)
+    val issueViewModel: IssueViewModel = ViewModelProvider(activity, viewModelFactory)[IssueViewModel::class.java]
+    
     // This controller is the brain of the navigation. It keeps track of the back stack.
     val navController = rememberNavController()
 
@@ -267,7 +347,11 @@ fun MainScreen() {
     ) { innerPadding ->
         // The NavHost is the main content area where your screens will be displayed.
         // The padding is applied to prevent content from being hidden by the bottom bar.
-        AppNavHost(navController = navController, modifier = Modifier.padding(innerPadding))
+        AppNavHost(
+            navController = navController,
+            issueViewModel = issueViewModel,
+            modifier = Modifier.padding(innerPadding)
+        )
     }
 }
 
@@ -331,14 +415,40 @@ fun AppBottomNavigationBar(navController: NavHostController) {
 
 // 4. The Navigation Host (The content that changes)
 @Composable
-fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+fun AppNavHost(
+    navController: NavHostController,
+    issueViewModel: IssueViewModel,
+    modifier: Modifier = Modifier
+) {
+    // Collect state from ViewModel
+    val allIssues by issueViewModel.allIssues.collectAsState()
+    val myIssues by issueViewModel.myIssues.collectAsState()
+    var showMyIssues by remember { mutableStateOf(true) }
+    
+    // Get current user's display name
+    val currentUser = FirebaseAuth.getInstance().currentUser
+    val username = currentUser?.displayName ?: "User"
+    
+    // Load issues when composable launches
+    LaunchedEffect(Unit) {
+        issueViewModel.loadAllIssues()
+        currentUser?.uid?.let { userId ->
+            issueViewModel.loadMyIssues(userId)
+        }
+    }
+    
     NavHost(
         navController = navController,
         startDestination = NavigationItem.Discover.route, // The first screen to show
         modifier = modifier
     ) {
         composable(NavigationItem.Discover.route) {
-            DiscoverScreen()
+            DiscoverScreen(
+                issues = if (showMyIssues) myIssues else allIssues,
+                showMyIssues = showMyIssues,
+                onToggleView = { showMyIssues = it },
+                username = username
+            )
         }
         composable(NavigationItem.Report.route) {
             ReportScreen()
@@ -357,36 +467,14 @@ private fun currentRoute(navController: NavHostController): String? {
     return navBackStackEntry?.destination?.route
 }
 
-
-// --- Placeholder Screens ---
-
-@Composable
-fun DiscoverScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = "Discover Screen", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-fun ReportScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = "Report Screen", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-fun ProfileScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = "Profile Screen", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-
 // --- Preview ---
 @Preview(showBackground = true)
 @Composable
 fun DefaultPreview() {
     CampusIssueReporterTheme {
-        MainScreen()
+        // Preview not available for MainScreen as it requires ComponentActivity
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = "Main Screen Preview", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }

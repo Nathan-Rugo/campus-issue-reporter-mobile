@@ -1,3 +1,5 @@
+package com.project.campusissuereporter.components.common
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,15 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,16 +29,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-@Immutable
-data class Issue(
-    val description: String,
-    val category: String,
-    val status: String,
-    val location: String,
-    val upvotes: Int,
-    val dateTime: String
-)
+import com.project.campusissuereporter.domain.model.Issue
+import com.project.campusissuereporter.domain.model.IssueStatus
+import java.text.SimpleDateFormat
+import java.util.*
 
 @Composable
 fun IssueCard(issue: Issue, modifier: Modifier = Modifier) {
@@ -46,11 +40,12 @@ fun IssueCard(issue: Issue, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, Color(0xFFC2C0C0)),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9FAFB))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        )
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -58,14 +53,14 @@ fun IssueCard(issue: Issue, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PillTag(
-                    text = issue.category,
-                    fg = Color(0xFF3F3D56),
-                    bg = Color(0xFFD9D6FE)
+                    text = issue.issueCategory,
+                    fg = MaterialTheme.colorScheme.onSecondaryContainer,
+                    bg = MaterialTheme.colorScheme.secondaryContainer
                 )
                 PillTag(
-                    text = issue.status,
-                    fg = Color(0xFF135EBD),
-                    bg = Color(0xFFD6E6FF)
+                    text = issue.issueStatus.displayName,
+                    fg = MaterialTheme.colorScheme.onPrimaryContainer,
+                    bg = MaterialTheme.colorScheme.primaryContainer
                 )
             }
 
@@ -73,21 +68,19 @@ fun IssueCard(issue: Issue, modifier: Modifier = Modifier) {
 
             // Location row
             Row(verticalAlignment = Alignment.CenterVertically) {
-//                Icon(
-////                    imageVector = Icons.Outlined.LocationOn,
-//                    contentDescription = "Location",
-//                    tint = Color(0xFFE53935),
-//                    modifier = Modifier.size(16.dp)
-//                )
+                Text(
+                    text = "📍",
+                    fontSize = 16.sp
+                )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     buildAnnotatedString {
                         append("Location: ")
                         withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                            append(issue.location)
+                            append(issue.issueLocation)
                         }
                     },
-                    color = Color(0xFF4B5563),
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 14.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -98,16 +91,15 @@ fun IssueCard(issue: Issue, modifier: Modifier = Modifier) {
 
             // Description
             Text(
-                text = issue.description,
-                color = Color(0xFF6B7280),
+                text = issue.issueDescription,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                 fontSize = 14.sp,
-                lineHeight = 20.sp ,
+                lineHeight = 20.sp,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
 
             Spacer(Modifier.height(14.dp))
-
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -115,8 +107,8 @@ fun IssueCard(issue: Issue, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = issue.dateTime,
-                    color = Color(0xFF374151),
+                    text = formatDate(issue.createdAt),
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -147,32 +139,57 @@ fun PillTag(
 fun UpvoteChip(count: Int, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
-            .border(1.dp, Color(0xFFE6E6E6), RoundedCornerShape(12.dp))
-            .background(Color(0xFFFFFDF7), RoundedCornerShape(12.dp))
+            .border(
+                1.dp, 
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), 
+                RoundedCornerShape(12.dp)
+            )
+            .background(
+                MaterialTheme.colorScheme.surface,
+                RoundedCornerShape(12.dp)
+            )
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("👍", fontSize = 14.sp)
         Spacer(Modifier.width(6.dp))
-        Text(count.toString(), fontSize = 12.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
+        Text(
+            count.toString(), 
+            fontSize = 12.sp, 
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
-
+/**
+ * Format timestamp to readable date
+ */
+private fun formatDate(timestamp: Long): String {
+    val sdf = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault())
+    return sdf.format(Date(timestamp))
+}
 
 @Preview(showBackground = true)
 @Composable
 private fun IssueCardPreview() {
     val issue = Issue(
-        description = "The elevator in the Science Building has been malfunctioning for over a week. It often gets stuck between the 2nd and 3rd floors, and the door fails to close properly. This has caused major inconvenience for students and staff, especially those carrying lab equipment or with mobility challenges.",
-        category = "Facilities",
-        status = "Pending",
-        location = "Science Block, 3rd Floor",
+        id = "1",
+        issueTitle = "Elevator Malfunction",
+        issueDescription = "The elevator in the Science Building has been malfunctioning for over a week. It often gets stuck between the 2nd and 3rd floors, and the door fails to close properly. This has caused major inconvenience for students and staff, especially those carrying lab equipment or with mobility challenges.",
+        issueCategory = "Facilities",
+        issueStatus = IssueStatus.PENDING,
+        issueLocation = "Science Block, 3rd Floor",
+        issueImage = "",
+        reporterId = "user123",
         upvotes = 9,
-        dateTime = "Mar 10, 2025 • 9:30 AM"
+        createdAt = System.currentTimeMillis(),
+        updatedAt = System.currentTimeMillis()
     )
 
-    Box(Modifier.background(Color(0xFFF0F2F5)).padding(16.dp)) {
-        IssueCard(issue)
+    MaterialTheme {
+        Box(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+            IssueCard(issue)
+        }
     }
 }
