@@ -12,6 +12,7 @@ import com.project.campusissuereporter.data.model.AuthResult
 import com.project.campusissuereporter.data.model.User
 import kotlinx.coroutines.tasks.await
 
+@Suppress("DEPRECATION")
 class FirebaseAuthRepository {
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 
@@ -21,15 +22,15 @@ class FirebaseAuthRepository {
         if (username.length < 3) {
             return AuthResult.Error("Username must be at least 3 characters")
         }
-        
+
         if (!isValidEmail(email)) {
             return AuthResult.Error("Please enter a valid email address")
         }
-        
+
         if (password.length < 6) {
             return AuthResult.Error("Password must be at least 6 characters")
         }
-        
+
         return try {
             val authResult = auth.createUserWithEmailAndPassword(email, password).await()
             val firebaseUser = authResult.user!!
@@ -61,7 +62,7 @@ class FirebaseAuthRepository {
         if (email.isBlank() || password.isBlank()) {
             return AuthResult.Error("Email and password cannot be empty")
         }
-        
+
         return try {
             val result = auth.signInWithEmailAndPassword(email, password).await()
             val firebaseUser = result.user!!
@@ -90,19 +91,19 @@ class FirebaseAuthRepository {
             val credential = GoogleAuthProvider.getCredential(account.idToken, null)
             val result = auth.signInWithCredential(credential).await()
             val firebaseUser = result.user!!
-            
+
             val user = User(
                 id = firebaseUser.uid,
                 username = firebaseUser.displayName ?: "User",
                 email = firebaseUser.email ?: ""
             )
-            
+
             AuthResult.Success(user)
         } catch (e: Exception) {
             AuthResult.Error(e.message ?: "Google sign-in failed")
         }
     }
-    
+
     /**
      * Send password reset email
      */
@@ -110,7 +111,7 @@ class FirebaseAuthRepository {
         if (!isValidEmail(email)) {
             return AuthResult.Error("Please enter a valid email address")
         }
-        
+
         return try {
             auth.sendPasswordResetEmail(email).await()
             // Return a dummy user for success case
@@ -121,24 +122,24 @@ class FirebaseAuthRepository {
             AuthResult.Error(e.message ?: "Failed to send reset email")
         }
     }
-    
+
     /**
      * Check if user is logged in
      */
     fun isUserLoggedIn() = auth.currentUser != null
-    
+
     /**
      * Get current user
      */
     fun getCurrentUser() = auth.currentUser
-    
+
     /**
      * Sign out
      */
     fun signOut() {
         auth.signOut()
     }
-    
+
     private fun isValidEmail(email: String): Boolean {
         return email.contains("@") && email.contains(".")
     }

@@ -18,7 +18,8 @@ data class IssueEntity(
     val reporterId: String,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val upvotes: Int
+    val upvotes: Int,
+    val isAnonymous: Boolean
 )
 
 fun IssueEntity.toDomain(): Issue {
@@ -29,11 +30,16 @@ fun IssueEntity.toDomain(): Issue {
         issueCategory = this.issueCategory,
         issueDescription = this.issueDescription,
         issueImage = this.issueImage,
-        issueStatus = IssueStatus.valueOf(this.issueStatus), // Converts String back to Enum
+        issueStatus = try {
+            IssueStatus.valueOf(this.issueStatus)
+        } catch (e: Exception) {
+            IssueStatus.PENDING
+        },
         reporterId = this.reporterId,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
-        upvotes = this.upvotes
+        upvotes = this.upvotes,
+        isAnonymous = this.isAnonymous
     )
 }
 
@@ -45,10 +51,11 @@ fun Issue.toEntity(): IssueEntity {
         issueCategory = this.issueCategory,
         issueDescription = this.issueDescription,
         issueImage = this.issueImage,
-        issueStatus = this.issueStatus.displayName,
+        issueStatus = this.issueStatus.name,
         reporterId = this.reporterId,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
-        upvotes = this.upvotes
+        upvotes = this.upvotes,
+        isAnonymous = this.isAnonymous
     )
 }

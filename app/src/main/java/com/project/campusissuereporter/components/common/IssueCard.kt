@@ -184,7 +184,8 @@ private fun IssueCardPreview() {
         reporterId = "user123",
         upvotes = 9,
         createdAt = System.currentTimeMillis(),
-        updatedAt = System.currentTimeMillis()
+        updatedAt = System.currentTimeMillis(),
+        isAnonymous = true
     )
 
     MaterialTheme {

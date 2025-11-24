@@ -25,7 +25,7 @@ abstract class AppDatabase: RoomDatabase() {
                     AppDatabase::class.java,
                     "campus_issue_reporter_db"
                 )
-                    .fallbackToDestructiveMigration(false)
+                    .fallbackToDestructiveMigration()
                     .build()
                     INSTANCE = instance
                     instance

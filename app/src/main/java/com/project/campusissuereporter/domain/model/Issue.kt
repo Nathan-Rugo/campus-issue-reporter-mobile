@@ -11,7 +11,8 @@ data class Issue(
     val reporterId: String,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val upvotes: Int
+    val upvotes: Int,
+    val isAnonymous: Boolean
 )
 
 enum class IssueStatus(val displayName: String) {
