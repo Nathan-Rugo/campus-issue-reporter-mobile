@@ -17,7 +17,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-// IMPORT YOUR NEW COMPONENT HERE:
+// Google Code Scanner Imports
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.barcode.common.Barcode
+// Custom Components
 import com.project.campusissuereporter.components.common.TextInput
 import com.project.campusissuereporter.ui.viewmodel.IssueViewModel
 
@@ -34,10 +38,18 @@ fun ReportScreen(
     val isAnonymous by viewModel.formIsAnonymous.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    // Dropdown state remains local UI state
+    // Dropdown state
     var isCategoryExpanded by remember { mutableStateOf(false) }
     val categories = listOf("Infrastructure", "Sanitation", "Public Safety", "Lighting", "Wi-Fi")
     val context = LocalContext.current
+
+    // --- NEW: Initialize the Scanner Client ---
+    val scanner = remember {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE) // Only look for QRs
+            .build()
+        GmsBarcodeScanning.getClient(context, options)
+    }
 
     Column(
         modifier = Modifier
@@ -54,7 +66,25 @@ fun ReportScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Report Issue", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            IconButton(onClick = { /* TODO: Scanner Logic */ }) {
+
+            // --- NEW: Scanner Button Logic ---
+            IconButton(
+                onClick = {
+                    scanner.startScan()
+                        .addOnSuccessListener { barcode ->
+                            // When scan is successful, get the raw text
+                            val scannedValue = barcode.rawValue
+                            if (scannedValue != null) {
+                                // Update the ViewModel immediately
+                                viewModel.onLocationChange(scannedValue)
+                                Toast.makeText(context, "Location set: $scannedValue", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .addOnFailureListener { e ->
+                            Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                }
+            ) {
                 Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR")
             }
         }
@@ -62,7 +92,6 @@ fun ReportScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // --- Category Dropdown ---
-        // We keep the label here because Dropdown is not using your TextInput component
         Text(
             text = "Category",
             fontSize = 16.sp,
@@ -81,7 +110,7 @@ fun ReportScreen(
                 placeholder = { Text("Select Category") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isCategoryExpanded) },
                 modifier = Modifier.fillMaxWidth().menuAnchor(
-                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable, // Or PrimaryEditable if you can type in it
+                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                     enabled = true
                 ),
                 shape = RoundedCornerShape(12.dp),
@@ -111,7 +140,7 @@ fun ReportScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // --- 1. Location Input ---
-        // We removed the manual 'Text' label here because TextInput handles it now
+        // This will automatically update when the QR scan finishes because it observes 'location'
         TextInput(
             label = "Location",
             value = location,
@@ -144,7 +173,7 @@ fun ReportScreen(
                 checked = isAnonymous,
                 onCheckedChange = { viewModel.onAnonymousChange(it) },
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = Color(0xFF0D47A1), // Matches your app blue
+                    checkedTrackColor = Color(0xFF0D47A1),
                     checkedThumbColor = Color.White
                 )
             )
@@ -155,13 +184,12 @@ fun ReportScreen(
         // --- Submit Button ---
         Button(
             onClick = {
-                // TODO: Replace "user_123" with actual logic from FirebaseAuth
-                val currentUserId = "user_123"
+                val currentUserId = "user_123" // TODO: Use real ID from Auth
 
                 viewModel.submitReport(currentUserId) { result ->
                     if (result.isSuccess) {
                         Toast.makeText(context, "Issue Reported Successfully!", Toast.LENGTH_SHORT).show()
-                        onIssueSubmitted() // Navigate back
+                        onIssueSubmitted()
                     } else {
                         Toast.makeText(context, "Error: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
                     }

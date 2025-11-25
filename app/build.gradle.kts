@@ -98,4 +98,7 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.google.services.auth)
+
+    // QR scanner
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }
