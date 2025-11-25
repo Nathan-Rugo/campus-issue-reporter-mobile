@@ -7,19 +7,13 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -106,8 +100,12 @@ fun AuthNavigation(
         firestore = FirebaseFirestore.getInstance()
     )
 
-    // Check login status
-    val startDestination = if (authRepository.isUserLoggedIn()) "main" else "login"
+    // Check login status and admin status
+    val startDestination = when {
+        !authRepository.isUserLoggedIn() -> "login"
+        authRepository.isAdminUser() -> "admin_main"
+        else -> "main"
+    }
 
     NavHost(
         navController = navController,
@@ -119,7 +117,9 @@ fun AuthNavigation(
                     scope.launch {
                         when (val result = authRepository.login(email, password)) {
                             is AuthResult.Success -> {
-                                navController.navigate("main") {
+                                // Check if user is admin and route accordingly
+                                val destination = if (authRepository.isAdminUser()) "admin_main" else "main"
+                                navController.navigate(destination) {
                                     popUpTo("login") { inclusive = true }
                                 }
                             }
@@ -135,7 +135,9 @@ fun AuthNavigation(
                     onGoogleSignInClick { result ->
                         scope.launch {
                             if (result is AuthResult.Success) {
-                                navController.navigate("main") {
+                                // Check if user is admin and route accordingly
+                                val destination = if (authRepository.isAdminUser()) "admin_main" else "main"
+                                navController.navigate(destination) {
                                     popUpTo("login") { inclusive = true }
                                 }
                             }
@@ -159,7 +161,9 @@ fun AuthNavigation(
                                     createdAt = result.user.createdAt
                                 )
                                 userRepository.saveUser(domainUser)
-                                navController.navigate("main") {
+                                // Check if user is admin and route accordingly
+                                val destination = if (authRepository.isAdminUser()) "admin_main" else "main"
+                                navController.navigate(destination) {
                                     popUpTo("signup") { inclusive = true }
                                     popUpTo("login") { inclusive = true }
                                 }
@@ -176,7 +180,6 @@ fun AuthNavigation(
         }
 
         composable("forgot_password") {
-            // Keep your existing ForgotPassword implementation here
             ForgotPasswordScreen(
                 onResetClick = { /* Reset Logic */ },
                 onBackToLoginClick = { navController.popBackStack() }
@@ -185,6 +188,18 @@ fun AuthNavigation(
 
         composable("main") {
             MainScreen(activity = activity)
+        }
+
+        composable("admin_main") {
+            com.project.campusissuereporter.ui.screens.admin.AdminMainScreen(
+                activity = activity,
+                authRepository = authRepository,
+                onLogout = {
+                    navController.navigate("login") {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
         }
     }
 }
@@ -294,19 +309,16 @@ fun AppNavHost(
             )
         }
 
-        // --- CRITICAL FIX HERE ---
         composable(NavigationItem.Report.route) {
             ReportScreen(
                 viewModel = issueViewModel,
                 onIssueSubmitted = {
-                    // When submission is successful, go back to Discover
                     navController.navigate(NavigationItem.Discover.route) {
                         popUpTo(NavigationItem.Discover.route) { inclusive = true }
                     }
                 }
             )
         }
-        // -------------------------
 
         composable(NavigationItem.Profile.route) {
             ProfileScreen()

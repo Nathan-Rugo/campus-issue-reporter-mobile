@@ -1,19 +1,39 @@
 package com.project.campusissuereporter.domain.model
 
+/**
+ * Issue data class
+ * NOTE: Firestore requires a no-argument constructor and mutable properties
+ */
 data class Issue(
-    val id: String,
-    val issueTitle: String,
-    val issueLocation: String,
-    val issueCategory: String,
-    val issueDescription: String,
-    val issueImage: String,
-    val issueStatus: IssueStatus,
-    val reporterId: String,
-    val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis(),
-    val upvotes: Int,
-    val isAnonymous: Boolean
-)
+    var id: String = "",
+    var issueTitle: String = "",
+    var issueLocation: String = "",
+    var issueCategory: String = "",
+    var issueDescription: String = "",
+    var issueImage: String = "",
+    var issueStatus: IssueStatus = IssueStatus.PENDING,
+    var reporterId: String = "",
+    var createdAt: Long = System.currentTimeMillis(),
+    var updatedAt: Long = System.currentTimeMillis(),
+    var upvotes: Int = 0,
+    var isAnonymous: Boolean = false
+) {
+    // No-argument constructor for Firestore
+    constructor() : this(
+        id = "",
+        issueTitle = "",
+        issueLocation = "",
+        issueCategory = "",
+        issueDescription = "",
+        issueImage = "",
+        issueStatus = IssueStatus.PENDING,
+        reporterId = "",
+        createdAt = System.currentTimeMillis(),
+        updatedAt = System.currentTimeMillis(),
+        upvotes = 0,
+        isAnonymous = false
+    )
+}
 
 enum class IssueStatus(val displayName: String) {
     PENDING("Pending"),

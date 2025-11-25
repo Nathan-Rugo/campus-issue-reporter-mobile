@@ -8,8 +8,13 @@ import com.project.campusissuereporter.data.local.entity.toEntity
 import com.project.campusissuereporter.domain.model.Issue
 import com.project.campusissuereporter.domain.repository.IssueRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class IssueRepositoryImpl(
     private val issueDao: IssueDao,
@@ -45,24 +50,112 @@ class IssueRepositoryImpl(
         }
     }
 
-    // The READ operation
+    // The READ operation - Fetch from Firestore with real-time updates
     override fun getAllIssues(): Flow<List<Issue>> {
-        // For now, we'll just read from the local database.
-        // We'll add the Firestore real-time sync later.
-        return issueDao.getAllIssues().map { entityList ->
-            entityList.map { it.toDomain() }
+        return kotlinx.coroutines.flow.callbackFlow {
+            android.util.Log.d("IssueRepository", "Setting up Firestore listener for all issues")
+            
+            val listenerRegistration = issuesCollection.addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    android.util.Log.e("IssueRepository", "Error listening to Firestore: ${error.message}", error)
+                    close(error)
+                    return@addSnapshotListener
+                }
+                
+                if (snapshot != null) {
+                    android.util.Log.d("IssueRepository", "Received ${snapshot.documents.size} documents from Firestore")
+                    
+                    val issues = snapshot.documents.mapNotNull { doc ->
+                        try {
+                            val issue = doc.toObject(Issue::class.java)
+                            android.util.Log.d("IssueRepository", "Parsed issue: ${issue?.id} - ${issue?.issueTitle}")
+                            issue
+                        } catch (e: Exception) {
+                            android.util.Log.e("IssueRepository", "Error parsing document ${doc.id}: ${e.message}", e)
+                            null
+                        }
+                    }
+                    
+                    android.util.Log.d("IssueRepository", "Successfully parsed ${issues.size} issues")
+                    
+                    // Cache to local database
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        try {
+                            issues.forEach { issue ->
+                                issueDao.insertIssue(issue.toEntity())
+                            }
+                            android.util.Log.d("IssueRepository", "Cached ${issues.size} issues to local database")
+                        } catch (e: Exception) {
+                            android.util.Log.e("IssueRepository", "Error caching issues: ${e.message}", e)
+                        }
+                    }
+                    
+                    trySend(issues)
+                }
+            }
+            
+            awaitClose { 
+                android.util.Log.d("IssueRepository", "Removing Firestore listener")
+                listenerRegistration.remove() 
+            }
         }
     }
 
-    // ... implement other functions like getIssuesForUser later
+    // Get issues for a specific user - Fetch from Firestore with real-time updates
     override fun getIssuesForUser(userId: String): Flow<List<Issue>> {
-        return issueDao.getIssuesForUser(userId).map { entityList ->
-            entityList.map { it.toDomain() }
+        return kotlinx.coroutines.flow.callbackFlow {
+            val listenerRegistration = issuesCollection
+                .whereEqualTo("reporterId", userId)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+                    
+                    if (snapshot != null) {
+                        val issues = snapshot.documents.mapNotNull { doc ->
+                            try {
+                                doc.toObject(Issue::class.java)
+                            } catch (e: Exception) {
+                                null
+                            }
+                        }
+                        
+                        // Cache to local database
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            try {
+                                issues.forEach { issue ->
+                                    issueDao.insertIssue(issue.toEntity())
+                                }
+                            } catch (e: Exception) {
+                                // Ignore cache errors
+                            }
+                        }
+                        
+                        trySend(issues)
+                    }
+                }
+            
+            awaitClose { listenerRegistration.remove() }
         }
     }
 
+    // Get issue by ID - Fetch from Firestore first
     override suspend fun getIssueById(id: String): Issue? {
-        return issueDao.getIssueById(id)?.toDomain()
+        return try {
+            val document = issuesCollection.document(id).get().await()
+            document.toObject(Issue::class.java)?.also { issue ->
+                // Cache to local database
+                try {
+                    issueDao.insertIssue(issue.toEntity())
+                } catch (e: Exception) {
+                    // Ignore cache errors
+                }
+            }
+        } catch (e: Exception) {
+            // Fallback to local cache if Firestore fails
+            issueDao.getIssueById(id)?.toDomain()
+        }
     }
 
     override suspend fun deleteIssue(issue: Issue): Result<Unit> {

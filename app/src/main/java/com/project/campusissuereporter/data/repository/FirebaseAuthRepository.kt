@@ -140,6 +140,26 @@ class FirebaseAuthRepository {
         auth.signOut()
     }
 
+    /**
+     * Check if the current user has admin privileges
+     * 
+     * @return true if current user's email is in the admin list
+     */
+    fun isAdminUser(): Boolean {
+        val email = auth.currentUser?.email
+        return com.project.campusissuereporter.data.AdminConfig.isAdminEmail(email)
+    }
+
+    /**
+     * Check if a specific email has admin privileges
+     * 
+     * @param email The email to check
+     * @return true if the email is in the admin list
+     */
+    fun isAdminEmail(email: String?): Boolean {
+        return com.project.campusissuereporter.data.AdminConfig.isAdminEmail(email)
+    }
+
     private fun isValidEmail(email: String): Boolean {
         return email.contains("@") && email.contains(".")
     }

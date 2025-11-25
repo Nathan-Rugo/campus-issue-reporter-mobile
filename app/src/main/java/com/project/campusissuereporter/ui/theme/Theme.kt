@@ -18,13 +18,19 @@ private val DarkColorScheme = darkColorScheme(
     tertiary = PrimaryVariant,
     background = BackgroundDark,
     surface = SurfaceDark,
+    surfaceVariant = SurfaceVariantDark,
     onPrimary = Color.White,
     onSecondary = Color.White,
     onTertiary = Color.White,
     onBackground = TextPrimaryDark,
     onSurface = TextPrimaryDark,
+    onSurfaceVariant = TextSecondaryDark,
+    outline = OutlineDark,
+    outlineVariant = BorderDark,
     error = ErrorDark,
-    onError = Color.White
+    onError = Color.White,
+    errorContainer = Color(0xFF5C1C1C),
+    onErrorContainer = Color(0xFFFFDAD6)
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -33,13 +39,19 @@ private val LightColorScheme = lightColorScheme(
     tertiary = PrimaryVariant,
     background = BackgroundLight,
     surface = SurfaceLight,
+    surfaceVariant = SurfaceVariantLight,
     onPrimary = Color.White,
     onSecondary = Color.White,
     onTertiary = Color.White,
     onBackground = TextPrimaryLight,
     onSurface = TextPrimaryLight,
+    onSurfaceVariant = TextSecondaryLight,
+    outline = OutlineLight,
+    outlineVariant = BorderLight,
     error = ErrorLight,
-    onError = Color.White
+    onError = Color.White,
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002)
 )
 
 @Composable
