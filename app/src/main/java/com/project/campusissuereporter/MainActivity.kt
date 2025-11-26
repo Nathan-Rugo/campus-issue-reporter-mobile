@@ -334,7 +334,10 @@ fun AppNavHost(
         }
 
         composable(NavigationItem.Profile.route) {
-            ProfileScreen()
+            ProfileScreen(
+                navController = navController,
+                viewModel = issueViewModel
+            )
         }
         composable(
             route = "issue_detail/{issueId}",
