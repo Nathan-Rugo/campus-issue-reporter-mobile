@@ -80,7 +80,8 @@ fun AdminDashboardScreen(
             // Filter Buttons (3 buttons as per Figma: Pending, In Progress, Resolved)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 FilterButton(
                     text = "Pending",

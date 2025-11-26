@@ -1,15 +1,25 @@
 package com.project.campusissuereporter.ui.screens.admin
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import coil.compose.AsyncImage
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -80,6 +90,14 @@ fun AdminBottomNavigationBar(navController: NavHostController) {
         AdminNavigationItem.Manage,
         AdminNavigationItem.Profile
     )
+    
+    // Load profile picture
+    val profilePictureManager = remember { com.project.campusissuereporter.data.manager.ProfilePictureManager() }
+    var profilePictureUrl by remember { mutableStateOf<String?>(null) }
+    
+    LaunchedEffect(Unit) {
+        profilePictureUrl = profilePictureManager.getProfilePictureUrl()
+    }
 
     NavigationBar(
         modifier = Modifier.shadow(1.dp),
@@ -90,14 +108,31 @@ fun AdminBottomNavigationBar(navController: NavHostController) {
         items.forEach { item ->
             NavigationBarItem(
                 icon = {
-                    Icon(
-                        painter = painterResource(id = item.iconRes),
-                        contentDescription = item.title,
-                        tint = if (currentRoute == item.route)
-                            PrimaryBlue
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (item == AdminNavigationItem.Profile && profilePictureUrl != null) {
+                        // Show profile picture for Profile tab
+                        AsyncImage(
+                            model = profilePictureUrl,
+                            contentDescription = item.title,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (currentRoute == item.route) PrimaryBlue else androidx.compose.ui.graphics.Color.Transparent,
+                                    shape = CircleShape
+                                ),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(id = item.iconRes),
+                            contentDescription = item.title,
+                            tint = if (currentRoute == item.route)
+                                PrimaryBlue
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 },
                 label = { 
                     Text(

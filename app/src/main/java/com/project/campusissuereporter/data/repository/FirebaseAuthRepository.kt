@@ -141,23 +141,20 @@ class FirebaseAuthRepository {
     }
 
     /**
-     * Check if the current user has admin privileges
+     * Check if the current user has admin privileges using Firebase custom claims
      * 
-     * @return true if current user's email is in the admin list
+     * @return true if current user has admin custom claim set to true
      */
-    fun isAdminUser(): Boolean {
-        val email = auth.currentUser?.email
-        return com.project.campusissuereporter.data.AdminConfig.isAdminEmail(email)
-    }
-
-    /**
-     * Check if a specific email has admin privileges
-     * 
-     * @param email The email to check
-     * @return true if the email is in the admin list
-     */
-    fun isAdminEmail(email: String?): Boolean {
-        return com.project.campusissuereporter.data.AdminConfig.isAdminEmail(email)
+    suspend fun isAdminUser(): Boolean {
+        val user = auth.currentUser ?: return false
+        return try {
+            // Force token refresh to get latest claims
+            val tokenResult = user.getIdToken(true).await()
+            val claims = tokenResult.claims
+            claims["admin"] as? Boolean ?: false
+        } catch (e: Exception) {
+            false
+        }
     }
 
     private fun isValidEmail(email: String): Boolean {

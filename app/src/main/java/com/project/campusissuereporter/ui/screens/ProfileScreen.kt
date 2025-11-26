@@ -1,9 +1,13 @@
 package com.project.campusissuereporter.ui.screens
 
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -11,7 +15,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -28,10 +34,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.UserProfileChangeRequest
 import com.project.campusissuereporter.R
 import com.project.campusissuereporter.domain.model.IssueStatus
 import com.project.campusissuereporter.ui.viewmodel.IssueViewModel
+import com.project.campusissuereporter.data.manager.ProfilePictureManager
+import kotlinx.coroutines.launch
 
 // Design Colors (Matching your theme)
 private val PrimaryBlue = Color(0xFF02338D)
@@ -40,7 +50,8 @@ private val TextGray = Color(0xFF6B7280)
 @Composable
 fun ProfileScreen(
     navController: NavController,
-    viewModel: IssueViewModel
+    viewModel: IssueViewModel,
+    onLogout: () -> Unit = {}
 ) {
     val auth = FirebaseAuth.getInstance()
     val currentUser = auth.currentUser
@@ -56,8 +67,36 @@ fun ProfileScreen(
         }
     }
 
-    val username = currentUser?.displayName ?: "Student"
+    var displayName by remember { mutableStateOf(currentUser?.displayName ?: "Student") }
+    var isEditingName by remember { mutableStateOf(false) }
     val email = currentUser?.email ?: "student@university.edu"
+    
+    // Profile picture manager
+    val profilePictureManager = remember { ProfilePictureManager() }
+    var profilePictureUrl by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    
+    // Load profile picture on launch
+    LaunchedEffect(currentUser) {
+        profilePictureUrl = profilePictureManager.getProfilePictureUrl()
+    }
+    
+    // Image picker launcher
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            scope.launch {
+                val result = profilePictureManager.uploadProfilePicture(it)
+                result.onSuccess { url ->
+                    profilePictureUrl = url
+                    Toast.makeText(context, "Profile picture updated!", Toast.LENGTH_SHORT).show()
+                }.onFailure { error ->
+                    Toast.makeText(context, "Failed to upload: ${error.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     // Calculate Stats
     val totalReported = myIssues.size
@@ -86,28 +125,52 @@ fun ProfileScreen(
 
         // 2. PROFILE PICTURE
         Box(
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.BottomEnd
         ) {
-            Image(
-                // Ensure you have a drawable named ic_profile or use a default
-                painter = painterResource(id = R.drawable.ic_profile),
-                contentDescription = "Profile Picture",
+            // Profile picture
+            if (profilePictureUrl != null) {
+                AsyncImage(
+                    model = profilePictureUrl,
+                    contentDescription = "Profile Picture",
+                    modifier = Modifier
+                        .size(140.dp)
+                        .clip(CircleShape)
+                        .border(2.dp, Color.LightGray, CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_profile),
+                    contentDescription = "Profile Picture",
+                    modifier = Modifier
+                        .size(140.dp)
+                        .clip(CircleShape)
+                        .border(2.dp, Color.LightGray, CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            
+            // Camera icon button
+            Surface(
                 modifier = Modifier
-                    .size(140.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, Color.LightGray, CircleShape),
-                contentScale = ContentScale.Crop
-            )
+                    .size(40.dp)
+                    .clickable { imagePickerLauncher.launch("image/*") },
+                shape = CircleShape,
+                color = PrimaryBlue,
+                shadowElevation = 4.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.CameraAlt,
+                        contentDescription = "Change Profile Picture",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = username,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
 
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -120,6 +183,77 @@ fun ProfileScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            // Display Name
+            Text(
+                text = "Display Name",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = { displayName = it },
+                    modifier = Modifier.weight(1f),
+                    enabled = isEditingName,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                        disabledBorderColor = MaterialTheme.colorScheme.outline,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedBorderColor = PrimaryBlue,
+                        unfocusedBorderColor = Color.LightGray
+                    ),
+                    singleLine = true
+                )
+                
+                Spacer(modifier = Modifier.width(8.dp))
+                
+                if (isEditingName) {
+                    // Save button
+                    Button(
+                        onClick = {
+                            val profileUpdates = UserProfileChangeRequest.Builder()
+                                .setDisplayName(displayName)
+                                .build()
+                            
+                            currentUser?.updateProfile(profileUpdates)
+                                ?.addOnCompleteListener { task ->
+                                    if (task.isSuccessful) {
+                                        isEditingName = false
+                                        Toast.makeText(context, "Name updated successfully", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Failed to update name: ${task.exception?.message}", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrimaryBlue
+                        ),
+                        enabled = displayName.isNotBlank()
+                    ) {
+                        Text("Save")
+                    }
+                } else {
+                    // Edit button
+                    IconButton(
+                        onClick = { isEditingName = true }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit name",
+                            tint = PrimaryBlue
+                        )
+                    }
+                }
+            }
+            
             Spacer(modifier = Modifier.height(16.dp))
 
             // Email Field
@@ -227,10 +361,7 @@ fun ProfileScreen(
         OutlinedButton(
             onClick = {
                 auth.signOut()
-                // Clear backstack and go to Login
-                navController.navigate("login") {
-                    popUpTo(0) { inclusive = true }
-                }
+                onLogout()
             },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),

@@ -16,3 +16,7 @@ local.properties
 /FIREBASE_IMPLEMENTATION.md
 /WARP.md
 /DATA_DOMAIN_ARCHITECTURE.md
+
+# Firebase Service Account Keys
+functions/serviceAccountKey.json
+/ADMIN_SETUP.md

@@ -1,22 +1,38 @@
 package com.project.campusissuereporter.ui.screens.admin
 
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.project.campusissuereporter.R
+import com.project.campusissuereporter.data.manager.ProfilePictureManager
+import kotlinx.coroutines.launch
 
 // Design colors from Figma
 private val PrimaryBlue = Color(0xFF02338D)
@@ -28,6 +44,7 @@ fun AdminProfileScreen(
 ) {
     val currentUser = FirebaseAuth.getInstance().currentUser
     val adminEmail = currentUser?.email ?: "admin@campus.edu"
+    val context = LocalContext.current
     
     var displayName by remember { mutableStateOf(currentUser?.displayName ?: "Administrator") }
     var isEditingName by remember { mutableStateOf(false) }
@@ -35,6 +52,33 @@ fun AdminProfileScreen(
     var showSuccessMessage by remember { mutableStateOf<String?>(null) }
     var showErrorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
+    
+    // Profile picture manager
+    val profilePictureManager = remember { ProfilePictureManager() }
+    var profilePictureUrl by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    
+    // Load profile picture on launch
+    LaunchedEffect(currentUser) {
+        profilePictureUrl = profilePictureManager.getProfilePictureUrl()
+    }
+    
+    // Image picker launcher
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            scope.launch {
+                val result = profilePictureManager.uploadProfilePicture(it)
+                result.onSuccess { url ->
+                    profilePictureUrl = url
+                    Toast.makeText(context, "Profile picture updated!", Toast.LENGTH_SHORT).show()
+                }.onFailure { error ->
+                    Toast.makeText(context, "Failed to upload: ${error.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
     
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -59,22 +103,58 @@ fun AdminProfileScreen(
             
             Spacer(modifier = Modifier.height(32.dp))
             
-            // Profile Picture Placeholder
-            Surface(
-                modifier = Modifier.size(120.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(2.dp, PrimaryBlue)
+            // Profile Picture with Upload
+            Box(
+                contentAlignment = Alignment.BottomEnd
             ) {
-                Box(
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = displayName.firstOrNull()?.toString()?.uppercase() ?: "A",
-                        fontSize = 48.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryBlue
+                // Profile picture
+                if (profilePictureUrl != null) {
+                    AsyncImage(
+                        model = profilePictureUrl,
+                        contentDescription = "Profile Picture",
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(CircleShape)
+                            .border(2.dp, PrimaryBlue, CircleShape),
+                        contentScale = ContentScale.Crop
                     )
+                } else {
+                    Surface(
+                        modifier = Modifier.size(120.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(2.dp, PrimaryBlue)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = displayName.firstOrNull()?.toString()?.uppercase() ?: "A",
+                                fontSize = 48.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryBlue
+                            )
+                        }
+                    }
+                }
+                
+                // Camera icon button
+                Surface(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clickable { imagePickerLauncher.launch("image/*") },
+                    shape = CircleShape,
+                    color = PrimaryBlue,
+                    shadowElevation = 4.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = "Change Profile Picture",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
             

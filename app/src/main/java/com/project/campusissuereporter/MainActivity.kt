@@ -7,13 +7,19 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -101,10 +107,14 @@ fun AuthNavigation(
     )
 
     // Check login status and admin status
-    val startDestination = when {
-        !authRepository.isUserLoggedIn() -> "login"
-        authRepository.isAdminUser() -> "admin_main"
-        else -> "main"
+    var startDestination by remember { mutableStateOf("login") }
+    
+    LaunchedEffect(Unit) {
+        startDestination = when {
+            !authRepository.isUserLoggedIn() -> "login"
+            authRepository.isAdminUser() -> "admin_main"
+            else -> "main"
+        }
     }
 
     NavHost(
@@ -118,7 +128,8 @@ fun AuthNavigation(
                         when (val result = authRepository.login(email, password)) {
                             is AuthResult.Success -> {
                                 // Check if user is admin and route accordingly
-                                val destination = if (authRepository.isAdminUser()) "admin_main" else "main"
+                                val isAdmin = authRepository.isAdminUser()
+                                val destination = if (isAdmin) "admin_main" else "main"
                                 navController.navigate(destination) {
                                     popUpTo("login") { inclusive = true }
                                 }
@@ -136,7 +147,8 @@ fun AuthNavigation(
                         scope.launch {
                             if (result is AuthResult.Success) {
                                 // Check if user is admin and route accordingly
-                                val destination = if (authRepository.isAdminUser()) "admin_main" else "main"
+                                val isAdmin = authRepository.isAdminUser()
+                                val destination = if (isAdmin) "admin_main" else "main"
                                 navController.navigate(destination) {
                                     popUpTo("login") { inclusive = true }
                                 }
@@ -162,7 +174,8 @@ fun AuthNavigation(
                                 )
                                 userRepository.saveUser(domainUser)
                                 // Check if user is admin and route accordingly
-                                val destination = if (authRepository.isAdminUser()) "admin_main" else "main"
+                                val isAdmin = authRepository.isAdminUser()
+                                val destination = if (isAdmin) "admin_main" else "main"
                                 navController.navigate(destination) {
                                     popUpTo("signup") { inclusive = true }
                                     popUpTo("login") { inclusive = true }
@@ -187,7 +200,14 @@ fun AuthNavigation(
         }
 
         composable("main") {
-            MainScreen(activity = activity)
+            MainScreen(
+                activity = activity,
+                onLogout = {
+                    navController.navigate("login") {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
         }
 
         composable("admin_main") {
@@ -213,7 +233,10 @@ sealed class NavigationItem(val route: String, val iconRes: Int, val title: Stri
 
 // 2. Main Screen
 @Composable
-fun MainScreen(activity: ComponentActivity) {
+fun MainScreen(
+    activity: ComponentActivity,
+    onLogout: () -> Unit = {}
+) {
     // 1. Get Database
     val database = AppDatabase.getDatabase(activity)
 
@@ -243,6 +266,7 @@ fun MainScreen(activity: ComponentActivity) {
         AppNavHost(
             navController = navController,
             issueViewModel = issueViewModel,
+            onLogout = onLogout,
             modifier = Modifier.padding(innerPadding)
         )
     }
@@ -256,6 +280,16 @@ fun AppBottomNavigationBar(navController: NavHostController) {
         NavigationItem.Report,
         NavigationItem.Profile
     )
+    
+    // Load profile picture
+    val profilePictureManager = remember { com.project.campusissuereporter.data.manager.ProfilePictureManager() }
+    var profilePictureUrl by remember { mutableStateOf<String?>(null) }
+    val currentRoute = currentRoute(navController)
+    
+    // Reload profile picture when navigating (to catch updates)
+    LaunchedEffect(currentRoute) {
+        profilePictureUrl = profilePictureManager.getProfilePictureUrl()
+    }
 
     NavigationBar(
         modifier = Modifier.shadow(1.dp),
@@ -266,14 +300,34 @@ fun AppBottomNavigationBar(navController: NavHostController) {
         items.forEach { item ->
             NavigationBarItem(
                 icon = {
-                    Icon(
-                        painter = painterResource(id = item.iconRes),
-                        contentDescription = item.title,
-                        tint = if (currentRoute == item.route) androidx.compose.ui.graphics.Color(0xFF02338D) else androidx.compose.ui.graphics.Color(0xFFB7B6B3)
-                    )
+                    if (item == NavigationItem.Profile && profilePictureUrl != null) {
+                        // Show profile picture for Profile tab
+                        AsyncImage(
+                            model = profilePictureUrl,
+                            contentDescription = item.title,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (currentRoute == item.route) androidx.compose.ui.graphics.Color(0xFF02338D) else androidx.compose.ui.graphics.Color.Transparent,
+                                    shape = CircleShape
+                                ),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(id = item.iconRes),
+                            contentDescription = item.title,
+                            tint = if (currentRoute == item.route) androidx.compose.ui.graphics.Color(0xFF02338D) else androidx.compose.ui.graphics.Color(0xFFB7B6B3)
+                        )
+                    }
                 },
                 label = { Text(text = item.title) },
                 selected = currentRoute == item.route,
+                colors = NavigationBarItemDefaults.colors(
+                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent
+                ),
                 onClick = {
                     navController.navigate(item.route) {
                         popUpTo(navController.graph.startDestinationId) { saveState = true }
@@ -291,6 +345,7 @@ fun AppBottomNavigationBar(navController: NavHostController) {
 fun AppNavHost(
     navController: NavHostController,
     issueViewModel: IssueViewModel,
+    onLogout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val allIssues by issueViewModel.allIssues.collectAsState()
@@ -298,7 +353,14 @@ fun AppNavHost(
     var showMyIssues by remember { mutableStateOf(true) }
 
     val currentUser = FirebaseAuth.getInstance().currentUser
-    val username = currentUser?.displayName ?: "User"
+    var username by remember { mutableStateOf(currentUser?.displayName ?: "User") }
+    val currentRoute = currentRoute(navController)
+
+    // Reload username when navigating to catch profile updates
+    LaunchedEffect(currentRoute) {
+        FirebaseAuth.getInstance().currentUser?.reload()
+        username = FirebaseAuth.getInstance().currentUser?.displayName ?: "User"
+    }
 
     LaunchedEffect(Unit) {
         issueViewModel.loadAllIssues()
@@ -336,7 +398,8 @@ fun AppNavHost(
         composable(NavigationItem.Profile.route) {
             ProfileScreen(
                 navController = navController,
-                viewModel = issueViewModel
+                viewModel = issueViewModel,
+                onLogout = onLogout
             )
         }
         composable(

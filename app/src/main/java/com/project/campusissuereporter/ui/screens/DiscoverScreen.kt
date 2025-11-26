@@ -22,9 +22,12 @@ fun DiscoverScreen(
     showMyIssues: Boolean,
     onToggleView: (Boolean) -> Unit,
     username: String = "User",
-    onIssueClick: (String) -> Unit
+    onIssueClick: (String) -> Unit,
+    limitedView: Boolean = false, // New parameter to control if we show limited view
+    onShowMore: () -> Unit = {} // Callback when Show More is clicked
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var showAll by remember { mutableStateOf(!limitedView) }
     
     // Filter issues based on search query
     val filteredIssues = remember(issues, searchQuery) {
@@ -39,6 +42,17 @@ fun DiscoverScreen(
             }
         }
     }
+    
+    // Apply limit if in limited view mode
+    val displayedIssues = remember(filteredIssues, showAll, limitedView) {
+        if (limitedView && !showAll) {
+            filteredIssues.take(5)
+        } else {
+            filteredIssues
+        }
+    }
+    
+    val hasMore = limitedView && !showAll && filteredIssues.size > 5
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -149,7 +163,7 @@ fun DiscoverScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Issues List
-            if (filteredIssues.isEmpty()) {
+            if (displayedIssues.isEmpty()) {
                 // Empty State
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -166,11 +180,32 @@ fun DiscoverScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
-                    items(filteredIssues) { issue ->
+                    items(displayedIssues) { issue ->
                         IssueCard(
                             issue = issue,
                             onClick = { onIssueClick(issue.id) }
                         )
+                    }
+                    
+                    // Show More button
+                    if (hasMore) {
+                        item {
+                            Button(
+                                onClick = onShowMore,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary
+                                )
+                            ) {
+                                Text(
+                                    text = "Show More (${filteredIssues.size - 5} more issues)",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
             }
