@@ -141,20 +141,43 @@ class IssueRepositoryImpl(
     }
 
     // Get issue by ID - Fetch from Firestore first
-    override suspend fun getIssueById(id: String): Issue? {
-        return try {
-            val document = issuesCollection.document(id).get().await()
-            document.toObject(Issue::class.java)?.also { issue ->
-                // Cache to local database
-                try {
-                    issueDao.insertIssue(issue.toEntity())
-                } catch (e: Exception) {
-                    // Ignore cache errors
+    override suspend fun getIssueById(issueId: String): Flow<Issue?> = callbackFlow {
+        val listener = firestore.collection("issues").document(issueId)
+            .addSnapshotListener { snapshot, _ ->
+                if (snapshot != null && snapshot.exists()) {
+                    // This relies on the Issue.kt having default values
+                    val issue = snapshot.toObject(Issue::class.java)
+                    trySend(issue)
+                } else {
+                    trySend(null)
                 }
             }
+        awaitClose { listener.remove() }
+    }
+
+    override suspend fun toggleUpvote(issueId: String, userId: String): Result<Unit> {
+        return try {
+            val issueRef = firestore.collection("issues").document(issueId)
+            firestore.runTransaction { transaction ->
+                val snapshot = transaction.get(issueRef)
+
+                @Suppress("UNCHECKED_CAST")
+                val votedBy = snapshot.get("votedBy") as? List<String> ?: emptyList()
+                val currentUpvotes = snapshot.getLong("upvotes") ?: 0
+
+                if (votedBy.contains(userId)) {
+                    // User already voted -> Remove vote (Toggle OFF)
+                    transaction.update(issueRef, "votedBy", com.google.firebase.firestore.FieldValue.arrayRemove(userId))
+                    transaction.update(issueRef, "upvotes", currentUpvotes - 1)
+                } else {
+                    // User hasn't voted -> Add vote (Toggle ON)
+                    transaction.update(issueRef, "votedBy", com.google.firebase.firestore.FieldValue.arrayUnion(userId))
+                    transaction.update(issueRef, "upvotes", currentUpvotes + 1)
+                }
+            }.await()
+            Result.success(Unit)
         } catch (e: Exception) {
-            // Fallback to local cache if Firestore fails
-            issueDao.getIssueById(id)?.toDomain()
+            Result.failure(e)
         }
     }
 

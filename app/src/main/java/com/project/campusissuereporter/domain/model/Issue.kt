@@ -16,6 +16,7 @@ data class Issue(
     var createdAt: Long = System.currentTimeMillis(),
     var updatedAt: Long = System.currentTimeMillis(),
     var upvotes: Int = 0,
+    val votedBy: List<String> = emptyList(),
     var isAnonymous: Boolean = false
 ) {
     // No-argument constructor for Firestore

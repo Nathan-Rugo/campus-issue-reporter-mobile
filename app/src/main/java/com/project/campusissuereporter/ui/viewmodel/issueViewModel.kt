@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.project.campusissuereporter.domain.model.Issue
 import com.project.campusissuereporter.domain.model.IssueStatus
 import com.project.campusissuereporter.domain.repository.IssueRepository
+import com.project.campusissuereporter.domain.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,7 +16,8 @@ import java.util.UUID
  * ViewModel for managing Issue-related UI state and the Report Form
  */
 class IssueViewModel(
-    private val issueRepository: IssueRepository
+    private val issueRepository: IssueRepository,
+    private val userRepository: UserRepository
 ) : ViewModel() {
 
     // ===========================
@@ -56,6 +58,10 @@ class IssueViewModel(
     // Anonymous Toggle
     private val _formIsAnonymous = MutableStateFlow(false)
     val formIsAnonymous: StateFlow<Boolean> = _formIsAnonymous.asStateFlow()
+
+    // Reporter Name State
+    private val _reporterName = MutableStateFlow("Loading...") // Default loading state
+    val reporterName: StateFlow<String> = _reporterName.asStateFlow()
 
     init {
         loadAllIssues()
@@ -161,6 +167,47 @@ class IssueViewModel(
             val result = issueRepository.insertIssue(issue)
             _isLoading.value = false
             onResult(result)
+        }
+    }
+
+    // Inside IssueViewModel class
+    // ... existing code ...
+
+    // 5. ISSUE DETAILS STATE
+    private val _selectedIssue = MutableStateFlow<Issue?>(null)
+    val selectedIssue: StateFlow<Issue?> = _selectedIssue.asStateFlow()
+
+    fun loadIssueDetails(issueId: String) {
+        viewModelScope.launch {
+            _isLoading.value = true
+
+            // 1. Get the Issue
+            issueRepository.getIssueById(issueId).collect { issue ->
+                _selectedIssue.value = issue
+
+                // 2. Based on issue data, fetch the User name
+                if (issue != null) {
+                    if (issue.isAnonymous) {
+                        _reporterName.value = "Anonymous"
+                    } else {
+                        // Fetch the real user from Firestore/Room
+                        val userResult = userRepository.getUserById(issue.reporterId)
+                        val user = userResult.getOrNull()
+
+                        // Set name or fallback
+                        _reporterName.value = user?.username ?: "Unknown Student"
+                    }
+                }
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun toggleUpvote(issueId: String, userId: String) {
+        viewModelScope.launch {
+            // The UI will update automatically because loadIssueDetails
+            // is listening to the Firestore Flow
+            issueRepository.toggleUpvote(issueId, userId)
         }
     }
 

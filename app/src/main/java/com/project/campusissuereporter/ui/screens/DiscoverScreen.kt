@@ -11,17 +11,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.project.campusissuereporter.domain.model.Issue
-import com.project.campusissuereporter.components.common.IssueCard
+import com.project.campusissuereporter.ui.components.IssueCard
+
 
 @Composable
 fun DiscoverScreen(
+    modifier: Modifier = Modifier,
     issues: List<Issue>,
     showMyIssues: Boolean,
     onToggleView: (Boolean) -> Unit,
     username: String = "User",
-    modifier: Modifier = Modifier
+    onIssueClick: (String) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     
@@ -168,7 +169,7 @@ fun DiscoverScreen(
                     items(filteredIssues) { issue ->
                         IssueCard(
                             issue = issue,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            onClick = { onIssueClick(issue.id) }
                         )
                     }
                 }

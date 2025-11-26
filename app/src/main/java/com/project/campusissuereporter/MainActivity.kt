@@ -214,15 +214,25 @@ sealed class NavigationItem(val route: String, val iconRes: Int, val title: Stri
 // 2. Main Screen
 @Composable
 fun MainScreen(activity: ComponentActivity) {
-    // Dependency Injection Setup
+    // 1. Get Database
     val database = AppDatabase.getDatabase(activity)
+
+    // 2. Initialize Repositories
     val issueRepository = IssueRepositoryImpl(
         issueDao = database.issueDao(),
         firestore = FirebaseFirestore.getInstance(),
-        auth = FirebaseAuth.getInstance()
+        auth = FirebaseAuth.getInstance() // If your Impl needs auth
     )
 
-    val viewModelFactory = IssueViewModelFactory(issueRepository)
+    // INITIALIZE USER REPOSITORY
+    val userRepository = UserRepositoryImpl(
+        userDao = database.userDao(),
+        firestore = FirebaseFirestore.getInstance()
+    )
+
+    // 3. Update Factory with BOTH repositories
+    val viewModelFactory = IssueViewModelFactory(issueRepository, userRepository) // <--- Updated
+
     val issueViewModel: IssueViewModel = ViewModelProvider(activity, viewModelFactory)[IssueViewModel::class.java]
 
     val navController = rememberNavController()
@@ -305,7 +315,10 @@ fun AppNavHost(
                 issues = if (showMyIssues) myIssues else allIssues,
                 showMyIssues = showMyIssues,
                 onToggleView = { showMyIssues = it },
-                username = username
+                username = username,
+                onIssueClick = { issueId ->
+                    navController.navigate("issue_detail/$issueId")
+                }
             )
         }
 
@@ -323,6 +336,19 @@ fun AppNavHost(
         composable(NavigationItem.Profile.route) {
             ProfileScreen()
         }
+        composable(
+            route = "issue_detail/{issueId}",
+            arguments = listOf(androidx.navigation.navArgument("issueId") {
+                type = androidx.navigation.NavType.StringType
+            })
+        ) { backStackEntry ->
+            val issueId = backStackEntry.arguments?.getString("issueId") ?: ""
+            IssueDetailScreen(
+                navController = navController,
+                issueId = issueId,
+                viewModel = issueViewModel
+            )
+        }
     }
 }
 
@@ -333,11 +359,14 @@ private fun currentRoute(navController: NavHostController): String? {
 }
 
 // 5. ViewModel Factory (Boilerplate to create ViewModel with params)
-class IssueViewModelFactory(private val repository: IssueRepository) : ViewModelProvider.Factory {
+class IssueViewModelFactory(
+    private val issueRepository: IssueRepository,
+    private val userRepository: com.project.campusissuereporter.domain.repository.UserRepository // <--- Add this param
+) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(IssueViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return IssueViewModel(repository) as T
+            return IssueViewModel(issueRepository, userRepository) as T // <--- Pass it here
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

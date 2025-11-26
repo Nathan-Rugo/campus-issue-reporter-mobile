@@ -8,6 +8,7 @@ import com.project.campusissuereporter.domain.repository.IssueRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 /**
@@ -82,7 +83,7 @@ class AdminViewModel(
         val pending = issues.count { it.issueStatus == IssueStatus.PENDING || it.issueStatus == IssueStatus.REPORTED }
         val inProgress = issues.count { it.issueStatus == IssueStatus.IN_PROGRESS }
         val resolved = issues.count { it.issueStatus == IssueStatus.RESOLVED }
-        
+
         _statistics.value = IssueStatistics(
             totalIssues = total,
             openIssues = pending + inProgress,
@@ -138,8 +139,8 @@ class AdminViewModel(
             val query = _searchQuery.value.lowercase()
             filtered = filtered.filter { issue ->
                 issue.issueCategory.lowercase().contains(query) ||
-                issue.issueLocation.lowercase().contains(query) ||
-                issue.issueDescription.lowercase().contains(query)
+                        issue.issueLocation.lowercase().contains(query) ||
+                        issue.issueDescription.lowercase().contains(query)
             }
         }
 
@@ -148,10 +149,11 @@ class AdminViewModel(
 
     /**
      * Get issue by ID
+     * UPDATED: Uses .firstOrNull() because repo returns a Flow
      */
     suspend fun getIssueById(issueId: String): Issue? {
         return try {
-            issueRepository.getIssueById(issueId)
+            issueRepository.getIssueById(issueId).firstOrNull()
         } catch (e: Exception) {
             _error.value = e.message ?: "Failed to load issue"
             null
@@ -160,26 +162,31 @@ class AdminViewModel(
 
     /**
      * Update issue status
+     * UPDATED: properly collects Flow, creates a copy, and uses insertIssue
      */
     fun updateIssueStatus(issueId: String, newStatus: IssueStatus) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                // Get the current issue
-                val issue = issueRepository.getIssueById(issueId)
-                
-                if (issue != null) {
-                    // Update the issue with new status (manually since we use var)
-                    issue.issueStatus = newStatus
-                    issue.updatedAt = System.currentTimeMillis()
-                    
-                    // Save to repository
-                    val result = issueRepository.updateIssue(issue)
+                // 1. Get the current issue from the Flow (wait for first emission)
+                val currentIssue = issueRepository.getIssueById(issueId).firstOrNull()
+
+                if (currentIssue != null) {
+                    // 2. Create a copy with the new status
+                    // Note: We use .copy() because 'Issue' is likely a data class and best treated as immutable
+                    val updatedIssue = currentIssue.copy(
+                        issueStatus = newStatus,
+                        updatedAt = System.currentTimeMillis()
+                    )
+
+                    // 3. Save to repository (insertIssue acts as upsert)
+                    val result = issueRepository.insertIssue(updatedIssue)
                     _updateResult.value = result
-                    
+
                     if (result.isSuccess) {
-                        // Reload issues to reflect changes
-                        loadAllIssues()
+                        // Success message could be set here if needed
+                        // loadAllIssues() is not strictly needed if getAllIssues() is a real-time Flow,
+                        // but keeping it doesn't hurt.
                     } else {
                         _error.value = result.exceptionOrNull()?.message ?: "Failed to update status"
                     }
@@ -187,7 +194,7 @@ class AdminViewModel(
                     _error.value = "Issue not found"
                     _updateResult.value = Result.failure(Exception("Issue not found"))
                 }
-                
+
                 _isLoading.value = false
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update status"
@@ -197,16 +204,10 @@ class AdminViewModel(
         }
     }
 
-    /**
-     * Clear update result
-     */
     fun clearUpdateResult() {
         _updateResult.value = null
     }
 
-    /**
-     * Clear error
-     */
     fun clearError() {
         _error.value = null
     }

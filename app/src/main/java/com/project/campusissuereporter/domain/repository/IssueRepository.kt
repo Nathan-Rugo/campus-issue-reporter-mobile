@@ -15,11 +15,6 @@ interface IssueRepository {
     fun getIssuesForUser(userId: String): Flow<List<Issue>>
     
     /**
-     * Get issue by ID
-     */
-    suspend fun getIssueById(id: String): Issue?
-    
-    /**
      * Insert a new issue
      */
     suspend fun insertIssue(issue: Issue): Result<Unit>
@@ -33,4 +28,8 @@ interface IssueRepository {
      * Update an issue
      */
     suspend fun updateIssue(issue: Issue): Result<Unit>
+
+    suspend fun getIssueById(issueId: String): Flow<Issue?>
+
+    suspend fun toggleUpvote(issueId: String, userId: String): Result<Unit>
 }
