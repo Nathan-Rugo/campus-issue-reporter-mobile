@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.project.campusissuereporter.domain.model.Issue
 import com.project.campusissuereporter.domain.model.IssueStatus
+import com.project.campusissuereporter.domain.model.User
 import com.project.campusissuereporter.domain.repository.IssueRepository
+import com.project.campusissuereporter.domain.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,7 +18,8 @@ import kotlinx.coroutines.launch
  * Manages all issues, statistics, filtering, and status updates
  */
 class AdminViewModel(
-    private val issueRepository: IssueRepository
+    private val issueRepository: IssueRepository,
+    private val userRepository: UserRepository
 ) : ViewModel() {
 
     // All issues from Firestore
@@ -156,6 +159,17 @@ class AdminViewModel(
             issueRepository.getIssueById(issueId).firstOrNull()
         } catch (e: Exception) {
             _error.value = e.message ?: "Failed to load issue"
+            null
+        }
+    }
+
+    /**
+     * Get user by ID
+     */
+    suspend fun getUserById(userId: String): User? {
+        return try {
+            userRepository.getUserById(userId).getOrNull()
+        } catch (e: Exception) {
             null
         }
     }

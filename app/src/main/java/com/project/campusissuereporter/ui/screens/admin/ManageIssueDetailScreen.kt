@@ -38,6 +38,7 @@ fun ManageIssueDetailScreen(
     modifier: Modifier = Modifier
 ) {
     var issue by remember { mutableStateOf<Issue?>(null) }
+    var reporterName by remember { mutableStateOf<String?>(null) }
     var showStatusDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val updateResult by viewModel.updateResult.collectAsState()
@@ -46,6 +47,18 @@ fun ManageIssueDetailScreen(
     // Load issue on first composition
     LaunchedEffect(issueId) {
         issue = viewModel.getIssueById(issueId)
+    }
+    
+    // Load reporter name when issue is loaded
+    LaunchedEffect(issue) {
+        issue?.let { currentIssue ->
+            if (!currentIssue.isAnonymous) {
+                val user = viewModel.getUserById(currentIssue.reporterId)
+                reporterName = user?.username ?: "Unknown User"
+            } else {
+                reporterName = "Anonymous"
+            }
+        }
     }
     
     // Handle update result
@@ -205,7 +218,7 @@ fun ManageIssueDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = if (currentIssue.isAnonymous) "Anonymous" else "User",
+                        text = reporterName ?: "Loading...",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Medium

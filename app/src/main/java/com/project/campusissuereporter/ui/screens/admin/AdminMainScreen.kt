@@ -48,7 +48,12 @@ fun AdminMainScreen(
         auth = FirebaseAuth.getInstance()
     )
     
-    val viewModelFactory = AdminViewModelFactory(issueRepository)
+    val userRepository = com.project.campusissuereporter.data.repository.UserRepositoryImpl(
+        userDao = database.userDao(),
+        firestore = FirebaseFirestore.getInstance()
+    )
+    
+    val viewModelFactory = AdminViewModelFactory(issueRepository, userRepository)
     val adminViewModel: AdminViewModel = ViewModelProvider(activity, viewModelFactory)[AdminViewModel::class.java]
 
     Scaffold(
@@ -191,12 +196,13 @@ private fun currentRoute(navController: NavHostController): String? {
  * ViewModel Factory for AdminViewModel
  */
 class AdminViewModelFactory(
-    private val issueRepository: com.project.campusissuereporter.domain.repository.IssueRepository
+    private val issueRepository: com.project.campusissuereporter.domain.repository.IssueRepository,
+    private val userRepository: com.project.campusissuereporter.domain.repository.UserRepository
 ) : androidx.lifecycle.ViewModelProvider.Factory {
     override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(AdminViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return AdminViewModel(issueRepository) as T
+            return AdminViewModel(issueRepository, userRepository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
