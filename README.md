@@ -151,10 +151,3 @@ app/src/main/java/com/project/campusissuereporter/
 3. Make your changes
 4. Submit a pull request
 
-## License
-
-[Add your license information here]
-
-## Support
-
-For issues and questions, please open an issue on GitHub or contact the development team.
